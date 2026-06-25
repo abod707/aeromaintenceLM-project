@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en" class="h-full bg-[#0b0f19] select-none text-slate-100">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AeroMaintenance LM - Aircraft Maintenance Instructor</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+    
+    <!-- Vis.js CDN for interactive mind maps -->
+    <link href="https://unpkg.com/vis-network/standalone/umd/vis-network.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    
+    <!-- PDF.js CDN for in-browser PDF parsing -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+  </head>
+  <body class="h-full overflow-hidden flex flex-col font-sans scanlines">
+    
+    <!-- Top Navigation Header -->
+    <header class="min-h-16 border-b border-slate-800 bg-[#0e1726]/80 backdrop-blur-md px-4 py-2 sm:py-0 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 z-10 shrink-0">
+      <div class="flex items-center gap-3">
+        <!-- Logo Icon (Wrench & Airplane Styled SVG) -->
+        <div class="p-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-500 flex items-center justify-center">
+          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-wrench">
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold font-mono tracking-wider text-amber-500 uppercase flex items-center gap-2">
+            AeroMaintenance <span class="text-emerald-500 text-[10px] sm:text-sm font-semibold border border-emerald-500/30 px-1.5 py-0.5 rounded bg-emerald-500/10">LM v2.5</span>
+          </h1>
+          <p class="text-[9px] sm:text-[10px] text-slate-500 uppercase tracking-widest font-mono">Cockpit Maintenance Telemetry & AI Agent</p>
+        </div>
+      </div>
+
+      <!-- Key Input and Connection Light -->
+      <div class="flex items-center gap-3 bg-slate-900/60 border border-slate-800 rounded-lg px-3 py-1.5 w-full sm:w-auto max-w-sm sm:max-w-md">
+        <div class="flex flex-col font-mono text-[9px] sm:text-[10px] text-slate-400 shrink-0">
+          <span class="uppercase">Gemini Link</span>
+          <span id="api-status-text" class="text-amber-500 font-bold uppercase tracking-wider">OFFLINE</span>
+        </div>
+        <!-- Status Indicator LED -->
+        <div class="relative flex items-center shrink-0">
+          <div id="led-indicator" class="w-3 h-3 rounded-full led-amber transition-all duration-300"></div>
+        </div>
+        <!-- API Input -->
+        <div class="relative flex-1 sm:w-48 md:w-64">
+          <input 
+            type="password" 
+            id="gemini-key-input" 
+            placeholder="Enter Gemini API Key..." 
+            class="w-full bg-slate-950 border border-slate-800 rounded px-2.5 py-1 text-xs text-slate-100 font-mono focus:outline-none focus:border-amber-500/50"
+          />
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Area: 3-Column Layout -->
+    <main class="flex-1 flex overflow-hidden">
+      
+      <!-- Left Sidebar (25%): Document upload, state, system telemetry -->
+      <section id="sidebar-panel" class="w-full lg:w-1/4 lg:min-w-[280px] border-r border-slate-800 bg-[#0c1220]/60 flex flex-col p-4 gap-4 overflow-y-auto">
+        <!-- Document Upload Card -->
+        <div class="cockpit-panel-amber p-4 rounded-lg flex-1 flex flex-col gap-3">
+          <h2 class="text-sm font-bold font-mono text-amber-500 uppercase tracking-wider border-b border-slate-800 pb-2">AMM Manual Library</h2>
+          
+          <!-- File Drop Zone -->
+          <div 
+            id="file-drop-zone"
+            class="flex-1 border-2 border-dashed border-slate-800 hover:border-amber-500/40 rounded-lg flex flex-col items-center justify-center p-4 text-center cursor-pointer transition-colors duration-200 bg-slate-950/40 min-h-32"
+          >
+            <input type="file" id="pdf-file-input" accept=".pdf" class="hidden" multiple />
+            <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500/40 mb-2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+              <polyline points="17 8 12 3 7 8"/>
+              <line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span class="text-xs font-mono text-slate-300">DRAG & DROP MANUAL</span>
+            <span class="text-[10px] text-slate-500 mt-1 uppercase font-mono">PDF formats only</span>
+          </div>
+
+          <!-- Document List Selection -->
+          <div class="flex flex-col gap-2">
+            <h3 class="text-[10px] font-mono text-slate-400 uppercase tracking-widest">Active Manuals</h3>
+            <div id="manuals-list" class="flex flex-col gap-2 max-h-48 overflow-y-auto pr-1">
+              <!-- Empty state -->
+              <p id="empty-library-msg" class="text-xs text-slate-500 italic py-2">No documents loaded.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Center Panel (40%): Viewer, mind map, checklists -->
+      <section id="workspace-panel" class="w-full lg:w-2/5 flex flex-col border-r border-slate-800 bg-[#090d16]/75 relative overflow-hidden hidden lg:flex">
+        
+        <!-- Tab Control Bar -->
+        <nav class="h-12 border-b border-slate-800 bg-slate-950 flex items-center justify-between px-4 shrink-0 z-10 overflow-x-auto gap-2">
+          <div class="flex gap-2 shrink-0">
+            <button 
+              id="tab-btn-viewer" 
+              class="px-3 sm:px-4 py-1.5 text-xs font-mono font-bold tracking-wider rounded border border-amber-500/30 bg-amber-500/10 text-amber-400 uppercase focus:outline-none transition-all duration-200 shrink-0"
+            >
+              Viewer
+            </button>
+            <button 
+              id="tab-btn-mindmap" 
+              class="px-3 sm:px-4 py-1.5 text-xs font-mono font-medium tracking-wider rounded border border-slate-800 bg-slate-900/40 text-slate-400 uppercase hover:text-slate-200 focus:outline-none transition-all duration-200 shrink-0"
+            >
+              Mind Map
+            </button>
+            <button 
+              id="tab-btn-checklist" 
+              class="px-3 sm:px-4 py-1.5 text-xs font-mono font-medium tracking-wider rounded border border-slate-800 bg-slate-900/40 text-slate-400 uppercase hover:text-slate-200 focus:outline-none transition-all duration-200 shrink-0"
+            >
+              Checklist
+            </button>
+          </div>
+          <!-- LED connection status for tabs -->
+          <div id="tab-action-indicator" class="text-[9px] sm:text-[10px] text-slate-500 uppercase font-mono tracking-widest flex items-center gap-1.5 shrink-0">
+            <span class="inline-block w-1.5 h-1.5 rounded-full bg-slate-500"></span> STANDBY
+          </div>
+        </nav>
+
+        <!-- Main Display Content (Dynamic based on selected tab) -->
+        <div class="flex-1 relative overflow-hidden flex flex-col">
+          
+          <!-- PLACEHOLDER VIEW (Default / No Document Selected) -->
+          <div id="placeholder-view" class="absolute inset-0 flex flex-col items-center justify-center p-4 sm:p-8 bg-[#090d16] z-30">
+            <div class="max-w-md w-full cockpit-panel-amber p-4 sm:p-6 rounded-lg text-center flex flex-col items-center gap-4">
+              <div class="w-12 h-12 sm:w-16 sm:h-16 rounded-full border border-amber-500/20 bg-amber-500/5 flex items-center justify-center text-amber-500 animate-pulse">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" class="sm:w-8 sm:h-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M19.07 4.93a10 10 0 0 0-14.14 0M16.24 7.76a6 6 0 0 0-8.49 0M12 12h.01"/>
+                  <path d="M12 2v20M2 12h20"/>
+                </svg>
+              </div>
+              <h2 class="text-sm sm:text-base font-bold font-mono uppercase text-amber-500 tracking-wider">Aviation HUD Terminal</h2>
+              
+              <!-- Flight Maintenance Tip Rotator -->
+              <div class="w-full bg-slate-950/80 border border-slate-900 rounded p-3 sm:p-4 text-left font-mono">
+                <div class="text-[9px] sm:text-[10px] text-amber-600 uppercase mb-2 border-b border-amber-500/10 pb-1">Safety Instruction Tip</div>
+                <p id="tip-content" class="text-xs text-amber-500 leading-relaxed min-h-16 typing-cursor">
+                  Waiting for manual upload. Load a PDF to activate the system HUD monitor, build a physical system graph, or generate diagnostic checklists.
+                </p>
+              </div>
+              
+              <p class="text-[9px] sm:text-[10px] text-slate-500 uppercase tracking-widest font-mono">Ready to parse ATA Maintenance manuals</p>
+            </div>
+          </div>
+
+          <!-- TAB CONTENT: MANUAL VIEWER -->
+          <div id="viewer-tab-content" class="absolute inset-0 flex flex-col bg-slate-950 z-20">
+            <iframe id="pdf-viewer-frame" class="w-full h-full border-none" src="about:blank"></iframe>
+          </div>
+
+          <!-- TAB CONTENT: MAINTENANCE MIND MAP -->
+          <div id="mindmap-tab-content" class="absolute inset-0 flex-col bg-[#090d16] hidden z-10">
+            <!-- Mind map Action Control Bar -->
+            <div class="h-10 border-b border-slate-800 bg-slate-900/40 flex items-center justify-between px-4 shrink-0 font-mono text-xs">
+              <span class="text-emerald-500 flex items-center gap-1.5 text-[10px] sm:text-xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span> KNOWLEDGE GRAPH
+              </span>
+              <button 
+                id="generate-map-btn" 
+                class="px-2.5 py-1 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-slate-950 rounded font-bold uppercase text-[9px] sm:text-[10px] tracking-wider transition-colors duration-200"
+              >
+                Generate Map
+              </button>
+            </div>
+            <!-- Mind map visualization element -->
+            <div class="flex-1 relative bg-slate-950">
+              <div id="vis-container"></div>
+              
+              <!-- Mindmap Loading Spinner overlay -->
+              <div id="mindmap-loading" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center gap-3 hidden z-40">
+                <div class="w-8 h-8 border-2 border-amber-500 border-t-transparent rounded-full animate-spin"></div>
+                <span class="text-[10px] font-mono text-amber-500 uppercase tracking-widest animate-pulse">Extracting Aircraft Topology...</span>
+              </div>
+
+              <!-- Mindmap Instruction overlay -->
+              <div id="mindmap-instruction" class="absolute bottom-4 left-4 right-4 sm:right-auto bg-slate-900/90 border border-slate-800 p-2 rounded text-[9px] font-mono text-slate-400 z-30">
+                <p class="font-bold text-amber-500 uppercase mb-1">Graph Legend</p>
+                <div class="flex flex-wrap gap-x-3 gap-y-1 mt-1">
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> System</span>
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> Component</span>
+                  <span class="flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-blue-500"></span> Signal/Line</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB CONTENT: ACTION CHECKLIST -->
+          <div id="checklist-tab-content" class="absolute inset-0 flex flex-col bg-[#090d16] hidden z-10">
+            <!-- Checklist Control Bar -->
+            <div class="h-10 border-b border-slate-800 bg-slate-900/40 flex items-center justify-between px-4 shrink-0 font-mono text-xs">
+              <span class="text-amber-500 flex items-center gap-1.5 text-[10px] sm:text-xs">
+                <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> CHECKLIST
+              </span>
+              <button 
+                id="generate-checklist-btn" 
+                class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-slate-100 rounded font-bold uppercase text-[9px] sm:text-[10px] tracking-wider transition-colors duration-200"
+              >
+                Generate
+              </button>
+            </div>
+            <!-- Checklist container -->
+            <div class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-4">
+              <!-- Checklist Content Area -->
+              <div id="checklist-body" class="flex-1 flex flex-col gap-2 font-mono">
+                <!-- Fallback / Empty state -->
+                <div class="flex-1 flex flex-col items-center justify-center p-6 text-center border border-slate-800/50 rounded-lg bg-slate-950/20 text-slate-500 text-[10px] sm:text-xs">
+                  <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="mb-2 text-slate-600">
+                    <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
+                    <path d="m9 12 2 2 4-4"/>
+                  </svg>
+                  <span class="uppercase tracking-wider">No checklist generated.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Checklist Loading Overlay -->
+            <div id="checklist-loading" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center gap-3 hidden z-40">
+              <div class="w-8 h-8 border-2 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
+              <span class="text-[10px] font-mono text-emerald-500 uppercase tracking-widest animate-pulse">Formulating Steps...</span>
+            </div>
+          </div>
+
+        </div>
+      </section>
+
+      <!-- Right Panel: AI Chat Assistant Interface -->
+      <section id="chat-panel" class="w-full lg:w-[35%] lg:min-w-[340px] flex flex-col bg-[#0b101c]/80 overflow-hidden hidden lg:flex">
+        <!-- Chat Panel Header -->
+        <header class="h-12 border-b border-slate-800 bg-[#0e1726]/60 flex items-center justify-between px-4 shrink-0">
+          <div class="flex items-center gap-2">
+            <div class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></div>
+            <h2 class="text-xs font-bold font-mono uppercase tracking-wider text-emerald-500">AI Technical Assistant</h2>
+          </div>
+          <span class="text-[9px] bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 font-mono px-2 py-0.5 rounded">
+            GEMINI-LITE
+          </span>
+        </header>
+
+        <!-- Chat History Scroll View -->
+        <div id="chat-history" class="flex-1 overflow-y-auto p-3 sm:p-4 flex flex-col gap-4 green-scrollbar">
+          
+          <!-- System Welcome Message -->
+          <div class="flex flex-col gap-1 border-l-2 border-emerald-500/40 bg-emerald-500/5 p-3 rounded-r-lg max-w-[90%]">
+            <span class="text-[10px] font-mono text-emerald-400 font-bold uppercase">System Terminal</span>
+            <p class="text-xs text-slate-200 leading-relaxed font-mono">
+              Welcome, Technician. I am initialized as an Expert Aviation Maintenance Instructor & Technical Inspector.
+            </p>
+            <p class="text-[11px] text-slate-400 leading-relaxed mt-1.5">
+              Upload an Aircraft Maintenance Manual (AMM) to parse technical contents, or ask me general flight maintenance and diagnostic questions directly.
+            </p>
+          </div>
+          
+        </div>
+
+        <!-- Suggestion Prompt Chips -->
+        <div class="px-3 sm:px-4 py-2 border-t border-slate-900 bg-slate-950/65 flex flex-wrap gap-1.5 max-h-24 overflow-y-auto scrollbar-none">
+          <button class="suggestion-chip px-2 py-0.5 bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-[9px] sm:text-[10px] text-slate-300 font-mono rounded cursor-pointer transition-all duration-200">
+            What is ATA Chapter 24?
+          </button>
+          <button class="suggestion-chip px-2 py-0.5 bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-[9px] sm:text-[10px] text-slate-300 font-mono rounded cursor-pointer transition-all duration-200">
+            Turbine Engine Cycles
+          </button>
+          <button class="suggestion-chip px-2 py-0.5 bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-[9px] sm:text-[10px] text-slate-300 font-mono rounded cursor-pointer transition-all duration-200">
+            Hydraulic Safety Tag-out
+          </button>
+          <button class="suggestion-chip px-2 py-0.5 bg-slate-900 border border-slate-800 hover:border-emerald-500/40 text-[9px] sm:text-[10px] text-slate-300 font-mono rounded cursor-pointer transition-all duration-200">
+            Explain AMM structure
+          </button>
+        </div>
+
+        <!-- Chat Input Form -->
+        <form id="chat-form" class="p-3 border-t border-slate-800 bg-[#0d1525]/90 flex gap-2 shrink-0">
+          <div class="relative flex-1">
+            <input 
+              type="text" 
+              id="chat-input" 
+              placeholder="Ask questions..." 
+              class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500/60 font-mono pr-8"
+              autocomplete="off"
+            />
+          </div>
+          <button 
+            type="submit" 
+            id="chat-send-btn" 
+            class="px-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-slate-950 font-bold uppercase rounded-lg text-xs transition-colors duration-200 flex items-center justify-center"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+          </button>
+        </form>
+      </section>
+
+    </main>
+
+    <!-- Bottom Mobile Navigation Bar -->
+    <nav class="lg:hidden h-16 border-t border-slate-800/80 bg-[#0c1220]/95 backdrop-blur-md flex items-center justify-around z-20 shrink-0 px-2 font-mono">
+      <button 
+        id="mobile-nav-btn-library" 
+        class="flex flex-col items-center justify-center gap-1 text-[9px] sm:text-[10px] text-amber-500 font-bold uppercase transition-all duration-200 bg-transparent border-none outline-none cursor-pointer"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1-2.5-2.5Z"/>
+          <path d="M6 6h10M6 10h10"/>
+        </svg>
+        <span>Library</span>
+      </button>
+      
+      <button 
+        id="mobile-nav-btn-workspace" 
+        class="flex flex-col items-center justify-center gap-1 text-[9px] sm:text-[10px] text-slate-400 uppercase transition-all duration-200 bg-transparent border-none outline-none cursor-pointer"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <polygon points="10 8 16 12 10 16 10 8"/>
+        </svg>
+        <span>HUD Viewer</span>
+      </button>
+      
+      <button 
+        id="mobile-nav-btn-chat" 
+        class="flex flex-col items-center justify-center gap-1 text-[9px] sm:text-[10px] text-slate-400 uppercase transition-all duration-200 bg-transparent border-none outline-none cursor-pointer"
+      >
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>AI Chat</span>
+      </button>
+    </nav>
+
+    <!-- App Entry Point Script -->
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
